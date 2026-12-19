@@ -1,0 +1,16 @@
+{
+  "size": 14,
+  "bullets": [
+    "**Qwen3-1.7B on MATH-500**, b fixed on calibration",
+    "Always-think 87.8 · DART 86.0 ± 0.9 · CBA (b=128) 87.5 ± 0.3",
+    "CBA beats DART on discordant questions 8–1, 6–1, 12–1; no difference from always-think",
+    "Cost: +16% tokens vs always-think at b=128; post-hoc sequential (b_max=3072): 87.4 at −7% tokens",
+    "**Blind matters:** shown the draft, the model confirms 80% of wrong drafts (blind: ≤ 10%)",
+    "**Small gap here:** DART loses 1.8 pts (paper: 7.5), bounded by P(A, ¬D) = 2.5%. Qwen3-0.6B: same pattern, never cheaper than always-think",
+    "**Takeaway:** two drafts cost ¼ of a thinking trace, the floor any confirmation has to beat"
+  ],
+  "images": [
+    {"file": "qwen3-1.7b_math500_fig1_pareto.png", "w": 6.5},
+    {"file": "qwen3-1.7b_math500_fig2_confirm.png", "w": 6.5}
+  ]
+}

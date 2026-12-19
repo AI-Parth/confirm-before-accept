@@ -1,0 +1,27 @@
+\paragraph{Reproduction.} Table~\ref{tab:repro} compares our baselines with the \dart{} paper. All our accuracies are 10 to 28 points higher, even with half the thinking budget. Since the shift affects NoThink, thinking and \dart{} alike, we attribute it to setup rather than to any one method: we decode thinking greedily, use our own answer-equivalence function, and append a \textbackslash boxed\{\} instruction to every prompt. One consequence matters for everything that follows: the gap that \cba{} is meant to close is much smaller in our setup. \dart{} loses 1.8 points at 1.7B (7.5 in the paper) and 1.3 at 0.6B (2.0 in the paper). All comparisons below are within our own setup.
+
+\begin{table}[h]
+\centering\small
+\caption{Our baselines against the \dart{} paper on MATH-500 (accuracy, \%). $\pm$ is the standard deviation over three draft-seed replicates.}\label{tab:repro}
+\input{generated/tab_repro.tex}
+\end{table}
+
+\paragraph{Main result.} Table~\ref{tab:main} and Figure~\ref{fig:pareto} give accuracy and cost on MATH-500 for Qwen3-1.7B. The pre-registered rule (the smallest $b$ within 1 point of always-think on the calibration set) chooses $b{=}128$, because on calibration every grid value is within 1 point. At $b{=}128$, \cba{} reaches 87.5\% $\pm$ 0.3, against 87.8\% for always-think and 86.0\% $\pm$ 0.9 for \dart{}. It recovers almost all of \dart{}'s loss, and its spread over draft seeds is a third of \dart{}'s. It is not cheaper than always-think: 5,556 tokens against 4,774. On the three seed pairs, exact McNemar tests against \dart{} give $p = 0.039, 0.13, 0.003$ (\cba{} wins 8--1, 6--1 and 12--1 on discordant questions); against always-think, $p \ge 0.38$ on every pair.
+
+The cost comes from the choice of $b$, not from confirmation itself. At $b{=}128$ the prefix confirms only 26\% of accepted drafts, so most agreed questions pay for two drafts and a full thinking trace. The sequential variant, which probes at every grid point up to $b_{\max}$, confirms 95\% of accepted drafts at $b_{\max}{=}3072$. On calibration this is the cheapest setting within 1 point of always-think (86.8\% at 4,394 tokens against 87.0\% at 4,887). On MATH-500 it reaches 87.4\% $\pm$ 0.4 at 4,455 tokens: 0.4 points below always-think at 7\% fewer tokens, and 1.4 points above \dart{} at 12\% more. We chose to consider this cost-aware rule only after seeing the $b{=}128$ test result, so it is marked $^\dagger$ and is exploratory, although the setting itself was picked on calibration alone.
+
+\begin{table}[h]
+\centering\small
+\caption{Qwen3-1.7B on MATH-500 (500 questions). Tokens are mean generated tokens per question over all calls; ``think-token red.'' is the reduction in thinking tokens relative to always-think. Every threshold and budget is fixed on the calibration set. Informed arms use seed pair (0,1) only. $^\dagger$Post-hoc cost-aware choice of setting (see text).}\label{tab:main}
+\input{generated/tab_main_qwen3-1.7b.tex}
+\end{table}
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=\linewidth]{figures/qwen3-1.7b_math500_fig1_pareto.png}
+\caption{Accuracy against mean generated tokens for Qwen3-1.7B on MATH-500. (a) All methods; the grey curve is the fixed-budget baseline over the checkpoint grid. (b) Zoom on the high-accuracy corner; each \cba{} curve traces the checkpoint grid, and the dotted lines mark always-think. Error bars on \dart{} are $\pm 1$ s.d.\ over draft seeds.}\label{fig:pareto}
+\end{figure}
+
+\paragraph{Baselines.} Every other cheap router does worse. The confidence gate and the fixed budget, each tuned on calibration, sit at the accuracy of \dart{} (86.0\% and 85.6\%). Our grid approximations of DEER and Dynasor exit far too early on this model (75.8\% and 55.6\%), and NoThink majority voting over five drafts reaches only 74.0\%. \dart{} with $K{=}3$ unanimity (87.0\%) costs more than always-think.
+
+\paragraph{Qwen3-0.6B.} Table~\ref{tab:main06} in the appendix shows the same pattern with less room to improve. \dart{} loses 1.3 points and \cba{} at $b{=}128$ recovers about half of it (72.0\% $\pm$ 0.5 against 71.3\% $\pm$ 0.8 for \dart{} and 72.6\% for always-think). None of the differences against \dart{} is significant. Against always-think, one of the three seed pairs is significantly worse (0--6 on discordant questions, $p = 0.03$). Here no \cba{} setting is cheaper than always-think, on calibration or on test: only 44\% of questions are accepted, so the two drafts cost more than the thinking that confirmation saves.

@@ -1,0 +1,18 @@
+\begin{tabular}{lrrr}
+\toprule
+Method & Accuracy (\%) & Tokens & Think-token red. \\
+\midrule
+Always-think (AT) & 72.6 & 4,450 & 0\% \\
+NoThink & 49.1 $\pm$ 0.7 & 522 & 100\% \\
+NoThink majority, $K{=}5$ & 57.2 & 2,610 & 100\% \\
+\dart{} ($K{=}2$) & 71.3 $\pm$ 0.8 & 4,291 & 26\% \\
+\dart{} ($K{=}3$ unanimity) & 72.8 $\pm$ 0.3 & 5,149 & 19\% \\
+Confidence gate ($\tau{=}0.95$) & 71.7 $\pm$ 0.6 & 4,447 & 23\% \\
+Fixed budget ($b{=}6144$) & 70.4 & 3,662 & 15\% \\
+DEER-style & 63.4 & 2,852 & 34\% \\
+Dynasor-style & 44.0 & 1,105 & 74\% \\
+\textbf{\cba{} blind} ($b{=}128$) & 72.0 $\pm$ 0.5 & 5,265 & 5\% \\
+\cba{} blind, sequential ($b_{\max}{=}128$) & 72.0 $\pm$ 0.5 & 5,265 & 5\% \\
+\cba{} blind, sequential ($b_{\max}{=}3072$)$^\dagger$ & 71.7 $\pm$ 0.2 & 4,741 & 16\% \\
+\bottomrule
+\end{tabular}

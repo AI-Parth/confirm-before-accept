@@ -1,0 +1,25 @@
+\section{Qwen3-0.6B results}
+
+\begin{table}[h]
+\centering\small
+\caption{Qwen3-0.6B on MATH-500. The calibration set fixes $b{=}128$, $\tau{=}0.95$ for the confidence gate, and $b{=}6144$ for the fixed budget. $^\dagger$Post-hoc cost-aware setting.}\label{tab:main06}
+\input{generated/tab_main_qwen3-0.6b.tex}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=\linewidth]{figures/qwen3-0.6b_math500_fig1_pareto.png}
+\caption{Accuracy against mean generated tokens for Qwen3-0.6B on MATH-500 (layout as in Figure~\ref{fig:pareto}).}
+\end{figure}
+
+\section{Pilot and go/no-go decision}
+The plan required a pilot on 150 calibration problems with Qwen3-1.7B before full generation. With a 4,096-token thinking cap (and the grader as it was at the time), always-think reached 88.7\%, NoThink 70.0\% and \dart{} 87.3\% $\pm$ 1.8; \cba{} at $b{=}1024$ reached 88.4\%. The prior precision of agreed drafts was $\pi_0 = 0.956$ and $u_b/v_b$ was 8 to 13 for $b$ between 384 and 1,024, so the plan's ``go'' condition held. However, 38\% of thinking traces hit the cap. We therefore raised the cap to 8,192 for all runs and extended the truncated pilot traces from their stored token ids instead of regenerating them. Traces that had already ended naturally were kept.
+
+\section{Departures from the plan}
+All departures, with times, are listed in \texttt{DEVIATIONS.md} in the code release. The main ones are:
+(i) final-answer cap raised from 512 to 1,536 tokens, because Qwen3 re-derives its solution after \texttt{</think>} and 512 truncated 4 of the first 10 answers;
+(ii) the probe cut is moved back to a newline or sentence end only within a 64-token window;
+(iii) thinking cap 8,192 instead of 4,096;
+(iv) an extra informed arm that forbids \texttt{</think>} for 256 tokens, because the specified informed prefill made the model stop thinking at once;
+(v) the post-hoc cost-aware setting reported in Table~\ref{tab:main};
+(vi) the grader fix described in the limitations, applied to all methods at once.

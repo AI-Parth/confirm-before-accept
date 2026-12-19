@@ -1,0 +1,66 @@
+[drafts] 150 questions, 60 drafts cached, 840 to generate -> /mnt/c/Users/stann/Desktop/Projects/LLM/Project/cba/runs/qwen3-1.7b/calib/drafts.jsonl
+[drafts] 384/840  2042 tok/s  95s
+[drafts] 768/840  1888 tok/s  237s
+[drafts] 840/840  1828 tok/s  277s
+[drafts] done: 840 drafts, 505763 tokens, 277s, 1828 tok/s
+[think] 150 questions, 10 cached, 140 to generate -> /mnt/c/Users/stann/Desktop/Projects/LLM/Project/cba/runs/qwen3-1.7b/calib/think.jsonl
+[think] 64/140  410 tok/s  495s  truncated so far: 16/64 in chunk
+[think] 128/140  381 tok/s  1192s  truncated so far: 30/64 in chunk
+[think] 140/140  370 tok/s  1377s  truncated so far: 10/12 in chunk
+[think] done: 140 traces, 509022 tokens, 1377s, 370 tok/s
+[probes] questions 64/150  probes 413  62s
+[probes] questions 128/150  probes 941  84s
+[probes] questions 150/150  probes 1133  94s
+[probes] done: 1133 new probes, 24836 tokens, 94s
+[simulate] 150 complete questions
+       method  param    acc  acc_std   tokens  tokens_std  think_tokens  n_reps  think_reduction
+           AT        88.667    0.000 3588.473       0.000      2974.340       1            0.000
+    CBA-blind b=1024 88.444    0.385 3721.807      58.938      2189.093       3            0.264
+    CBA-blind  b=256 88.444    0.385 4335.942      28.924      2628.044       3            0.116
+    CBA-blind  b=512 88.444    0.385 4048.389      23.803      2410.104       3            0.190
+CBA-blind-seq b=1024 88.222    0.385 3378.053      66.099      1848.371       3            0.379
+CBA-blind-seq  b=256 88.222    0.385 4229.698      40.673      2535.609       3            0.148
+CBA-blind-seq  b=512 88.222    0.385 3886.956      30.069      2256.033       3            0.242
+         DART    K=2 87.333    1.764 2711.131     109.978      1258.144       3            0.577
+         DART    K=3 89.000    0.471 3573.220     135.076      1491.920       2            0.498
+           NT        70.000    2.906  581.416       6.940         0.000       3            1.000
+## Pilot (qwen3-1.7b, 150 calibration problems)
+
+| Quantity | Value |
+|---|---|
+| AT accuracy | 88.7 |
+| NT accuracy (mean ± sd over 3 seeds) | 70.0 ± 2.9 |
+| DART K=2 accuracy (mean ± sd over 3 pairs) | 87.3 ± 1.8 |
+| DART − AT | -1.3 |
+| Accept rate P(A) (mean over pairs) | 0.660 |
+| π0 = P(D given A) | 0.956 |
+| Four-cell on accepts, pair 01: D∧T / D∧¬T / ¬D∧T / ¬D∧¬T | 95 / 2 / 3 / 2 |
+| Mean thinking length (tokens) | 2974 (median 3027) |
+| Traces hitting the 4,096 cap | 38.0% |
+| Traces with repetition loops | 0.7% |
+| Throughput, drafts (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 1181 tok/s (60 items, 18s) |
+| Throughput, think (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 359 tok/s (10 items, 78s) |
+| Throughput, think (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 356 tok/s (10 items, 82s) |
+| Throughput, probes (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 26 tok/s (75 items, 53s) |
+| Throughput, probes (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 23 tok/s (75 items, 59s) |
+| Throughput, drafts (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 1828 tok/s (840 items, 277s) |
+| Throughput, think (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 370 tok/s (140 items, 1377s) |
+| Throughput, probes (vllm, NVIDIA GeForce RTX 5070 Laptop GPU) | 264 tok/s (1133 items, 94s) |
+
+### Confirmation by checkpoint (blind, mean over 3 pairs)
+
+| b | u_b | v_b | u_b / v_b | π_b | confirm rate | CBA acc | CBA tokens |
+|---|---|---|---|---|---|---|---|
+| 128 | 0.237 | 0.122 | 1.94 | 0.972 | 0.233 | 88.2 | 4340 |
+| 256 | 0.275 | 0.056 | 4.95 | 0.987 | 0.266 | 88.4 | 4336 |
+| 384 | 0.451 | 0.056 | 8.12 | 0.992 | 0.435 | 88.4 | 4184 |
+| 512 | 0.550 | 0.067 | 8.25 | 0.994 | 0.529 | 88.4 | 4048 |
+| 768 | 0.779 | 0.067 | 11.69 | 0.995 | 0.748 | 88.4 | 3766 |
+| 1024 | 0.867 | 0.067 | 13.00 | 0.996 | 0.832 | 88.4 | 3722 |
+| 1536 | 0.933 | 0.233 | 4.00 | 0.993 | 0.899 | 88.9 | 3902 |
+| 2048 | 0.962 | 0.000 | inf | 1.000 | 0.919 | 88.7 | 4126 |
+| 3072 | 0.976 | 0.233 | 4.18 | 0.993 | 0.939 | 88.7 | 4488 |
+
+Reference tokens: AT 3588, DART 2711.
+
+**Rule-based reading (plan §8):** GO (small savings): DART below AT, u_b/v_b reaches 3 only at larger b. ALSO: >15% traces loop or hit the cap -> plan says switch thinking to T=0.6, top-p 0.95.

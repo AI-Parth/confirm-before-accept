@@ -1,0 +1,7 @@
+comparison,rep,cba_only,ref_only,p,cba_acc,ref_acc
+CBA b=128 vs DART,r0,8,1,0.0390625,87.8,86.4
+CBA b=128 vs AT,r0,0,0,1.0,87.8,87.8
+CBA b=128 vs DART,r1,6,1,0.125,87.6,86.6
+CBA b=128 vs AT,r1,0,1,1.0,87.6,87.8
+CBA b=128 vs DART,r2,12,1,0.00341796875,87.2,85.0
+CBA b=128 vs AT,r2,1,4,0.375,87.2,87.8

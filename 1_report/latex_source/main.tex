@@ -1,0 +1,157 @@
+\documentclass{article}
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{iclr2025_conference}
+  \usepackage{fontspec}
+  \setmainfont{texgyretermes}[Extension=.otf, UprightFont=*-regular, BoldFont=*-bold,
+    ItalicFont=*-italic, BoldItalicFont=*-bolditalic]   % Times clone (times package is pdfLaTeX-only)
+\else
+  \usepackage{iclr2025_conference,times}
+\fi
+\input{math_commands.tex}
+\usepackage{hyperref}
+\usepackage{url}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage{xcolor}
+
+\title{Confirm Before You Accept: \\ Fixing Draft-Agreement Routing \\ for Small Reasoning Models}
+
+\author{AI60213 Group G24 \\
+Parth Asati (24AI10042) \quad Manas Choudhary (24AI10036) \quad Devesh Marya (24AI10024)}
+
+\newcommand{\cba}{\textsc{CBA}}
+\newcommand{\dart}{\textsc{DART}}
+\iclrfinalcopy
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Hybrid reasoning models can answer with or without a thinking phase. \dart{} routes a query to thinking only when two cheap NoThink drafts disagree, and returns the agreed draft otherwise. On small models this loses accuracy: on MATH-500 the published router is 7.5 points below always-think at Qwen3-1.7B.
+We show that the loss is exactly the mass of \emph{false accepts}, drafts that agree on a wrong answer that thinking would have fixed, and that same-mode drafts fail together, so their agreement is weak evidence of correctness.
+We propose \emph{Confirm-Before-Accept} (\cba{}): when drafts agree, run a short thinking prefix of $b$ tokens, read off a trial answer, and accept the draft only if the trial answer matches it; otherwise finish thinking. \cba{} is training-free, adds one parameter, and interpolates exactly between \dart{} ($b=0$) and always-think ($b=L$).
+\input{generated/abstract_numbers.tex}
+\end{abstract}
+
+% ============================================================================
+\section{Introduction}
+
+Reasoning models such as Qwen3 \citep{qwen3} expose a switch between a \emph{Think} mode, which writes a long chain of thought before answering, and a \emph{NoThink} mode, which answers directly. Thinking is far more accurate on hard problems and far more expensive on easy ones, so a natural goal is to think only when needed. \dart{} (Draft-Agreement Routing for Thinking; \citealp{dart}) is a simple training-free router for this: sample $K=2$ NoThink drafts; if their extracted answers agree, return that answer, otherwise think. On large models this saves roughly half the thinking tokens at little cost in accuracy. On small models it does not: on MATH-500, \dart{} is 2.0 points below always-think at Qwen3-0.6B, 7.5 at 1.7B and 5.0 at 4B, and the paper gives no mechanism for this gap.
+
+\paragraph{Why small models lose.} Let $A$ be the event that the drafts agree, $D$ that the agreed draft answer is correct, and $T$ that the full thinking answer is correct. \dart{} differs from always-think (AT) only on accepted queries, hence
+\begin{equation}
+\mathrm{Acc}(\dart) - \mathrm{Acc}(\mathrm{AT}) = P(A, D, \neg T) - P(A, \neg D, T).
+\label{eq:dart}
+\end{equation}
+The first term is what blind acceptance gains; the second is \emph{false accepts that thinking would have solved}. On small models the Think/NoThink gap is large, so the second term dominates. Two drafts from the same mode share systematic errors, so their agreement is weak evidence: this is the classical $N$-version programming result that independently written versions fail together and reliability needs design diversity \citep{knight1986}. A hybrid model already contains a diverse second version: Think mode.
+
+\paragraph{Contribution.}
+\begin{itemize}
+\item A decomposition (Eq.~\ref{eq:dart} and Eqs.~\ref{eq:id1}--\ref{eq:id2}) that attributes the router's loss to specific query types, and the first measurement of the four $(D,T)$ cells on accepted queries for models of 1.7B parameters and below.
+\item \cba{}: accept an agreed draft only after a thinking prefix of $b$ tokens \emph{independently} reaches the same answer. It is a one-parameter family whose endpoints are exactly \dart{} and always-think.
+\item An ablation of \emph{blind} against \emph{informed} confirmation (whether the thinking prefix sees the draft answer), measuring anchoring.
+\item All methods and nine baselines evaluated from a single set of cached generations, with paired significance tests and three draft-seed replicates.
+\end{itemize}
+
+% ============================================================================
+\section{Related work}
+
+\paragraph{Routing between thinking and non-thinking.} \dart{} \citep{dart} accepts on NoThink draft agreement; its second stage sets a thinking budget from draft entropy, which we do not use. PAC-style reasoning \citep{pacreasoning} routes between Think and NoThink with a calibrated uncertainty threshold and guarantees; we use an uncalibrated confidence gate on draft answer probability as a baseline and add no learned or calibrated score. \citet{nothink} show NoThink can be competitive on some tasks; our results quantify where it is not.
+
+\paragraph{Early exit from thinking.} DEER \citep{deer} induces a trial answer during thinking and exits when it is confident; \cba{} uses the same trial-answer induction but its exit signal is agreement with an \emph{external} draft consensus formed before thinking. Dynasor-CoT \citep{dynasor} and answer-convergence methods \citep{convergence} exit when consecutive trial answers agree; their anchor is inside the thinking trace, ours is outside it. PUMA \citep{puma} finds that confidence and consistency exits often fire prematurely, which motivates requiring agreement between two diverse modes rather than within one. Audits report that an injected end-of-thinking token does not always stop reasoning \citep{thinkdoesntstop,earlystopsurvey}; we constrain probes with an answer prefill and a 32-token cap and count probe tokens in the cost.
+
+\paragraph{Fixed budgets and self-consistency.} s1 budget forcing \citep{s1} truncates thinking at a fixed budget; we include it as a baseline. Self-consistency \citep{selfconsistency} and adaptive consistency \citep{adaptiveconsistency} vote over samples from one mode; \dart{} with $K=3$ unanimity and NoThink majority voting are our versions of these.
+
+\input{generated/novelty_note.tex}
+
+% ============================================================================
+\section{Problem statement}
+
+A policy $\pi$ maps a query $q$ to an answer and a cost: the number of generated tokens over all calls (drafts, thinking, final answer and probes). The objective is the accuracy-cost frontier: higher accuracy at lower expected generated tokens. Table~\ref{tab:notation} gives the notation.
+
+\begin{table}[h]
+\centering\small
+\caption{Notation.}\label{tab:notation}
+\begin{tabular}{ll}
+\toprule
+$a_1, a_2$ & answers extracted from two NoThink drafts \\
+$A$ & 1 if $a_1 \equiv a_2$ \\
+$a_D$ & the agreed draft answer (when $A=1$) \\
+$z$, $L$ & full thinking trace and its length in tokens \\
+$a_T$ & final answer after full thinking \\
+$\hat a_b$ & trial answer induced from the first $b$ thinking tokens \\
+$C_b$ & 1 if $\hat a_b \equiv a_D$ \\
+$D$, $T$ & $a_D$ is correct; $a_T$ is correct \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+% ============================================================================
+\section{Method: Confirm-Before-Accept}
+
+\begin{algorithm}[h]
+\caption{\cba{} (single checkpoint $b$)}\label{alg:cba}
+\begin{algorithmic}[1]
+\State Sample two NoThink drafts; extract $a_1, a_2$
+\If{$a_1 \not\equiv a_2$} \Return $a_T$ \Comment{think to completion}
+\EndIf
+\State Generate the first $b$ thinking tokens (blind: the prefix does not see the drafts)
+\State Probe: append \texttt{</think>} and the prefix ``The final answer is \textbackslash boxed\{''; read $\hat a_b$
+\If{$\hat a_b \equiv a_D$} \Return $a_D$ \Comment{confirmed}
+\Else \ \Return $a_T$ \Comment{continue thinking to completion}
+\EndIf
+\end{algorithmic}
+\end{algorithm}
+
+\paragraph{Exact accounting.} Since \cba{} differs from always-think only on confirmed queries and from \dart{} only on accepted-but-unconfirmed queries,
+\begin{align}
+\mathrm{Acc}(\cba_b) - \mathrm{Acc}(\mathrm{AT}) &= P(A, C_b, D, \neg T) - P(A, C_b, \neg D, T), \label{eq:id1}\\
+\mathrm{Acc}(\cba_b) - \mathrm{Acc}(\dart) &= P(A, \neg C_b, \neg D, T) - P(A, \neg C_b, D, \neg T). \label{eq:id2}
+\end{align}
+Eq.~\ref{eq:id2} says \cba{} beats \dart{} exactly when, among the accepts it refuses to confirm, thinking fixes more answers than it breaks. With prior precision $\pi_0 = P(D\mid A)$, true-confirm rate $u_b = P(C_b \mid A, D)$ and false-confirm rate $v_b = P(C_b \mid A, \neg D)$, the precision of a confirmed answer is
+\begin{equation}
+\pi_b = \frac{\pi_0 u_b}{\pi_0 u_b + (1-\pi_0) v_b},
+\end{equation}
+so the likelihood ratio $u_b / v_b$ governs how small $b$ can be.
+
+\paragraph{Cost.} With draft length $l_d$ and probe length $l_p$,
+\begin{equation}
+\mathbb{E}[\text{tokens}] = 2\bar l_d + \mathbb{E}[L(1 - A C_b)] + \mathbb{E}[A(b C_b + l_p)].
+\end{equation}
+
+\paragraph{Limits.} $b=0$ with $C_0 \equiv 1$ is \dart{}; $b = L$ gives $\hat a_b = a_T$ and so always-think. \cba{} is a one-parameter family joining them; the worst case is an interpolation between two known methods.
+
+\paragraph{Variants.} \emph{Sequential} \cba{} probes at every grid checkpoint up to $b_{\max}$ and stops at the first match; it saves tokens when confirmation comes early but gives a wrong draft several chances to be confirmed. \emph{Informed} confirmation prefills the thinking block with ``A quick attempt gave the answer $X$. Let me verify this carefully from scratch.'' We predict it confirms sooner (higher $u_b$) but anchors on wrong drafts (higher $v_b$).
+
+% ============================================================================
+\section{Experimental setup}
+\input{generated/setup.tex}
+
+% ============================================================================
+\section{Results}
+\input{generated/results.tex}
+
+% ============================================================================
+\section{Analysis}
+\input{generated/analysis.tex}
+
+% ============================================================================
+\section{Limitations}
+Math only (MATH-500), two small models, an 8,192-token thinking cap (\dart{}'s headline runs use 16,384), approximated DEER- and Dynasor-style baselines on a fixed checkpoint grid rather than faithful reimplementations, and a single dataset. Probes force an end-of-thinking token, which the model may not fully respect; we bound this with an answer prefill and a 32-token cap and count probe tokens. All results use greedy thinking and one thinking trace per question.
+\input{generated/limitations_extra.tex}
+
+\section{Conclusion}
+\input{generated/conclusion.tex}
+
+\paragraph{Reproducibility.} All numbers are produced by the released code from cached generations; every departure from the pre-registered plan is listed in \texttt{DEVIATIONS.md}.
+
+\bibliography{refs}
+\bibliographystyle{iclr2025_conference}
+
+\appendix
+\input{generated/appendix.tex}
+
+\end{document}
